@@ -25,6 +25,7 @@ import {
   IconDownload,
   IconPrinter,
   IconLock,
+  IconImage,
 } from '../icons/ClassicIcons'
 import { exportTasksToExcel, exportTasksToPdf } from '../../lib/taskReportExporter'
 import TaskReportModal from './TaskReportModal'
