@@ -1942,7 +1942,7 @@ export default function Layout({
               </button>
 
               {showNotifications && (
-                <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden animate-fadeIn">
+                false && <div className="hidden">
                   {/* Header */}
                   <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
                     <div className="flex items-center gap-2">
@@ -2390,7 +2390,7 @@ export default function Layout({
             </div>
 
             {/* Push Notification Opt-in Prompt */}
-            {'Notification' in window && Notification.permission !== 'granted' && (
+            {'Notification' in window && notifPermission !== 'granted' && (
               <div className="p-3.5 mx-4 mt-3 bg-blue-50/90 border border-blue-200 rounded-xl flex items-center justify-between gap-3 shadow-2xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center flex-none">
@@ -2401,12 +2401,12 @@ export default function Layout({
                   </span>
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-blue-950">Enable Push Notifications</div>
-                    <div className="text-[11px] text-blue-700 truncate">Get shift reminders & task alerts</div>
+                    <div className="text-[11px] text-blue-700">{notifPermission === 'denied' ? 'Blocked in browser — tap the lock/tune icon in your address bar and set Notifications to Allow.' : 'Get shift reminders & task alerts'}</div>
                   </div>
                 </div>
                 <button
                   onClick={async () => {
-                    const res = await requestNotificationPermission()
+                    const res = await requestNotificationPermission(); setNotifPermission(res)
                     if (res === 'granted') {
                       sendLocalNotification({
                         title: 'Notifications Enabled',
