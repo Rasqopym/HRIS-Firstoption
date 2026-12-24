@@ -345,7 +345,7 @@ export default function StaffReportCardModal({
         }
 
         // Count expected weekend days (Sat/Sun within employment & up to today, excluding holidays)
-        if (isWeekend && !isPreEmployment && !isFuture && !holiday) {
+        if (dow === 6 && !isPreEmployment && !isFuture && !holiday) {
           totalExpectedWeekends++
         }
 
@@ -402,6 +402,8 @@ export default function StaffReportCardModal({
     let absentDays = 0
     let leaveDays = 0
     let weekendShifts = 0
+    let saturdayShifts = 0
+    let sundayShifts = 0
     let fieldVisits = 0
     let approvedOT = 0
     let totalWorkHours = 0
@@ -422,7 +424,11 @@ export default function StaffReportCardModal({
         } else {
           onTimeDays++
         }
-        if (isWeekend) weekendShifts++
+        if (isWeekend) {
+          weekendShifts++
+          if (r.dayOfWeek === 'Saturday') saturdayShifts++
+          else sundayShifts++
+        }
         if (r.workMode.toLowerCase() === 'field') fieldVisits++
         if (r.overtimeApproval === 'Approved') approvedOT += r.overtimeHours
         totalWorkHours += r.hoursWorked
@@ -436,7 +442,7 @@ export default function StaffReportCardModal({
     const workingDaysCount = Math.max(1, workingDays)
     const presenceRate = Math.min(100, Math.round((scheduledPresentDays / workingDaysCount) * 100))
     const complianceRate = Math.min(100, Math.round(((scheduledPresentDays + leaveDays) / workingDaysCount) * 100))
-    const weekendRate = expectedWeekendDays > 0 ? Math.min(100, Math.round((weekendShifts / expectedWeekendDays) * 100)) : 0
+    const weekendRate = expectedWeekendDays > 0 ? Math.min(100, Math.round((saturdayShifts / expectedWeekendDays) * 100)) : 0
     // complianceRate computed above strictly on scheduled working days
     const punctualityScore = presentDays > 0 ? Math.min(100, Math.round((onTimeDays / presentDays) * 100)) : 100
     const avgLateMins = lateDays > 0 ? Math.round(totalLateMinutes / lateDays) : 0
@@ -476,6 +482,8 @@ export default function StaffReportCardModal({
       absentDays,
       leaveDays,
       weekendShifts,
+      saturdayShifts,
+      sundayShifts,
       fieldVisits,
       approvedOT,
       totalWorkHours: Math.round(totalWorkHours * 10) / 10,
@@ -514,8 +522,9 @@ export default function StaffReportCardModal({
       ['Punctuality Score', `${analytics.punctualityScore}%`, 'Arrivals on or before 8:30 AM'],
       ['Scheduled Working Days', analytics.workingDays, 'Excluding statutory holidays'],
       ['Weekday Days Present', analytics.scheduledPresentDays, 'Mon–Fri scheduled shifts worked'],
-      ['Expected Weekend Days', analytics.expectedWeekendDays, 'Total Sat/Sun days in evaluated period'],
-      ['Weekend Shifts Present', analytics.weekendShifts, `${analytics.weekendRate}% weekend attendance`],
+      ['Expected Saturday Days', analytics.expectedWeekendDays, 'Total Saturdays in evaluated period'],
+      ['Saturday Shifts Present', analytics.saturdayShifts, `${analytics.weekendRate}% Saturday attendance`],
+      ['Sunday OT Shifts', analytics.sundayShifts, 'Bonus Sunday shifts worked'],
       ['Total Shifts Worked', analytics.presentDays, 'Weekday + Weekend shifts combined'],
       ['Days Present', analytics.presentDays, ''],
       ['On-Time Days', analytics.onTimeDays, ''],
@@ -591,8 +600,9 @@ export default function StaffReportCardModal({
     lines.push(`"Punctuality Score:","${analytics.punctualityScore}%"`)
     lines.push(`"Scheduled Working Days:","${analytics.workingDays}"`)
     lines.push(`"Weekday Days Present:","${analytics.scheduledPresentDays}"`)
-    lines.push(`"Expected Weekend Days:","${analytics.expectedWeekendDays}"`)
-    lines.push(`"Weekend Shifts Present:","${analytics.weekendShifts} (${analytics.weekendRate}%)"`)
+    lines.push(`"Expected Saturday Days:","${analytics.expectedWeekendDays}"`)
+    lines.push(`"Saturday Shifts Present:","${analytics.saturdayShifts} (${analytics.weekendRate}%)"`)
+    lines.push(`"Sunday OT Shifts:","${analytics.sundayShifts}"`)
     lines.push(`"Total Shifts Worked:","${analytics.presentDays}"`)
     lines.push(`"Days Present:","${analytics.presentDays}"`)
     lines.push(`"On-Time Days:","${analytics.onTimeDays}"`)
@@ -859,13 +869,13 @@ export default function StaffReportCardModal({
                 {/* Weekend Attendance */}
                 <div className="p-4 rounded-xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 border border-indigo-200">
                   <div className="text-[11px] font-bold text-indigo-800 uppercase tracking-wide">
-                    Weekend Attendance
+                    Saturday Attendance
                   </div>
                   <div className="text-2xl sm:text-3xl font-bold font-mono text-indigo-950 mt-1">
                     {analytics.weekendRate}%
                   </div>
                   <div className="text-[10px] text-indigo-700 mt-0.5">
-                    {analytics.weekendShifts} present / {analytics.expectedWeekendDays} weekend days
+                    {analytics.saturdayShifts} present / {analytics.expectedWeekendDays} Saturdays{analytics.sundayShifts > 0 ? ` · +${analytics.sundayShifts} Sun OT` : ''}
                   </div>
                 </div>
 
@@ -940,8 +950,8 @@ export default function StaffReportCardModal({
                     <span className="font-bold text-purple-700 text-sm">{analytics.leaveDays} days</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Weekend Shifts Present:</span>
-                    <span className="font-bold text-indigo-700 text-sm">{analytics.weekendShifts} / {analytics.expectedWeekendDays} ({analytics.weekendRate}%)</span>
+                    <span className="text-slate-400 block">Saturday Shifts Present:</span>
+                    <span className="font-bold text-indigo-700 text-sm">{analytics.saturdayShifts} / {analytics.expectedWeekendDays} ({analytics.weekendRate}%){analytics.sundayShifts > 0 ? ` · +${analytics.sundayShifts} Sun OT` : ''}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 block">Field / Client Visits:</span>
