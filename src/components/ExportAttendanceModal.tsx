@@ -28,6 +28,11 @@ interface StaffDashboardScorecard {
   jobTitle: string
   workingDays: number
   daysPresent: number
+  weekdayPresent: number
+  expectedSaturdays: number
+  saturdayShifts: number
+  saturdayRate: number
+  sundayOTShifts: number
   onTimeDays: number
   lateDays: number
   totalLateMinutes: number
@@ -49,6 +54,7 @@ interface DeptSummary {
   staffCount: number
   totalScheduledShifts: number
   totalPresent: number
+  totalWeekdayPresent: number
   totalOnTime: number
   totalLate: number
   totalLateMinutes: number
@@ -413,6 +419,10 @@ export default function ExportAttendanceModal({
         staff: StaffMember
         workingDays: number
         presentDays: number
+        weekdayPresent: number
+        expectedSaturdays: number
+        saturdayShifts: number
+        sundayOTShifts: number
         onTimeDays: number
         lateDays: number
         totalLateMinutes: number
@@ -429,6 +439,10 @@ export default function ExportAttendanceModal({
           staff: st,
           workingDays: 0,
           presentDays: 0,
+          weekdayPresent: 0,
+          expectedSaturdays: 0,
+          saturdayShifts: 0,
+          sundayOTShifts: 0,
           onTimeDays: 0,
           lateDays: 0,
           totalLateMinutes: 0,
@@ -463,6 +477,9 @@ export default function ExportAttendanceModal({
           if (metrics && isStandardWorkDay) {
             metrics.workingDays++
           }
+          if (metrics && dow === 6 && !isFuture && !holiday) {
+            metrics.expectedSaturdays++
+          }
 
           const existing = recordMap.get(`${st.id}_${dStr}`)
 
@@ -487,6 +504,7 @@ export default function ExportAttendanceModal({
               finalStatus = existing.is_late ? 'Present (Late)' : 'Present (On-Time)'
               if (metrics) {
                 metrics.presentDays++
+                if (isStandardWorkDay) metrics.weekdayPresent++
                 if (existing.is_late) {
                   metrics.lateDays++
                   metrics.totalLateMinutes += (existing.late_minutes || 0)
@@ -498,6 +516,8 @@ export default function ExportAttendanceModal({
                 }
                 if (isWeekend) {
                   metrics.weekendShifts++
+                  if (dow === 6) metrics.saturdayShifts++
+                  else metrics.sundayOTShifts++
                 }
                 if (existing.overtime_approval === 'approved') {
                   metrics.approvedOTHours += (existing.overtime_hours || 0)
@@ -603,8 +623,9 @@ export default function ExportAttendanceModal({
       const staffDashboardList: StaffDashboardScorecard[] = []
       staffMetricsMap.forEach(m => {
         const workingDays = Math.max(1, m.workingDays)
-        const presenceRate = Math.min(100, Math.round((m.presentDays / workingDays) * 100))
-        const complianceRate = Math.min(100, Math.round(((m.presentDays + m.leaveDays) / workingDays) * 100))
+        const presenceRate = Math.min(100, Math.round((m.weekdayPresent / workingDays) * 100))
+        const complianceRate = Math.min(100, Math.round(((m.weekdayPresent + m.leaveDays) / workingDays) * 100))
+        const saturdayRate = m.expectedSaturdays > 0 ? Math.min(100, Math.round((m.saturdayShifts / m.expectedSaturdays) * 100)) : 0
         const punctualityScore = m.presentDays > 0 ? Math.min(100, Math.round((m.onTimeDays / m.presentDays) * 100)) : 100
         const avgLate = m.lateDays > 0 ? Math.round(m.totalLateMinutes / m.lateDays) : 0
         const totalWorkHours = Math.round((m.totalWorkMinutes / 60) * 10) / 10
@@ -618,6 +639,11 @@ export default function ExportAttendanceModal({
           jobTitle: m.staff.job_title,
           workingDays: m.workingDays,
           daysPresent: m.presentDays,
+          weekdayPresent: m.weekdayPresent,
+          expectedSaturdays: m.expectedSaturdays,
+          saturdayShifts: m.saturdayShifts,
+          saturdayRate,
+          sundayOTShifts: m.sundayOTShifts,
           onTimeDays: m.onTimeDays,
           lateDays: m.lateDays,
           totalLateMinutes: m.totalLateMinutes,
@@ -648,6 +674,7 @@ export default function ExportAttendanceModal({
             staffCount: 0,
             totalScheduledShifts: 0,
             totalPresent: 0,
+            totalWeekdayPresent: 0,
             totalOnTime: 0,
             totalLate: 0,
             totalLateMinutes: 0,
@@ -662,6 +689,7 @@ export default function ExportAttendanceModal({
         d.staffCount++
         d.totalScheduledShifts += s.workingDays
         d.totalPresent += s.daysPresent
+        d.totalWeekdayPresent += s.weekdayPresent
         d.totalOnTime += s.onTimeDays
         d.totalLate += s.lateDays
         d.totalLateMinutes += s.totalLateMinutes
@@ -671,7 +699,7 @@ export default function ExportAttendanceModal({
       })
 
       const deptSummaryList: DeptSummary[] = Array.from(deptMap.values()).map(d => {
-        const pRate = d.totalScheduledShifts > 0 ? Math.round((d.totalPresent / d.totalScheduledShifts) * 100) : 0
+        const pRate = d.totalScheduledShifts > 0 ? Math.min(100, Math.round((d.totalWeekdayPresent / d.totalScheduledShifts) * 100)) : 0
         const punctRate = d.totalPresent > 0 ? Math.round((d.totalOnTime / d.totalPresent) * 100) : 100
         return {
           ...d,
@@ -685,6 +713,9 @@ export default function ExportAttendanceModal({
       const totalStaffCount = staffDashboardList.length
       const totalScheduledShifts = staffDashboardList.reduce((acc, s) => acc + s.workingDays, 0)
       const totalPresentShifts = staffDashboardList.reduce((acc, s) => acc + s.daysPresent, 0)
+      const totalWeekdayPresentShifts = staffDashboardList.reduce((acc, s) => acc + s.weekdayPresent, 0)
+      const totalSaturdayShifts = staffDashboardList.reduce((acc, s) => acc + s.saturdayShifts, 0)
+      const totalSundayOTShifts = staffDashboardList.reduce((acc, s) => acc + s.sundayOTShifts, 0)
       const totalOnTimeShifts = staffDashboardList.reduce((acc, s) => acc + s.onTimeDays, 0)
       const totalLateShifts = staffDashboardList.reduce((acc, s) => acc + s.lateDays, 0)
       const totalLateMinutes = staffDashboardList.reduce((acc, s) => acc + s.totalLateMinutes, 0)
@@ -694,8 +725,8 @@ export default function ExportAttendanceModal({
       const totalApprovedOT = staffDashboardList.reduce((acc, s) => acc + s.approvedOTHours, 0)
       const totalWorkHours = staffDashboardList.reduce((acc, s) => acc + s.totalWorkHours, 0)
 
-      const overallPresenceRate = totalScheduledShifts > 0 ? Math.round((totalPresentShifts / totalScheduledShifts) * 100) : 0
-      const overallComplianceRate = totalScheduledShifts > 0 ? Math.round(((totalPresentShifts + totalLeaveDays) / totalScheduledShifts) * 100) : 0
+      const overallPresenceRate = totalScheduledShifts > 0 ? Math.min(100, Math.round((totalWeekdayPresentShifts / totalScheduledShifts) * 100)) : 0
+      const overallComplianceRate = totalScheduledShifts > 0 ? Math.min(100, Math.round(((totalWeekdayPresentShifts + totalLeaveDays) / totalScheduledShifts) * 100)) : 0
       const overallPunctualityRate = totalPresentShifts > 0 ? Math.round((totalOnTimeShifts / totalPresentShifts) * 100) : 100
 
       // ── 8. Render as Excel (.xlsx) OR Analyzed CSV (.csv) ──
@@ -711,14 +742,18 @@ export default function ExportAttendanceModal({
           'Department',
           'Job Title',
           'Scheduled Working Days',
-          'Days Present',
+          'Weekday Days Present',
           'On-Time Days',
           'Late Arrivals',
           'Total Late Minutes',
           'Average Late Minutes',
           'Unexcused Absent Days',
           'Approved Leave Days',
-          'Weekend Shifts Worked',
+          'Expected Saturday Days',
+          'Saturday Shifts Present',
+          'Saturday Attendance (%)',
+          'Sunday OT Shifts',
+          'Total Shifts Worked (All Days)',
           'Field / Client Visits',
           'Approved OT (Hours)',
           'Total Work Hours (Est)',
@@ -734,14 +769,18 @@ export default function ExportAttendanceModal({
           s.department,
           s.jobTitle,
           s.workingDays,
-          s.daysPresent,
+          s.weekdayPresent,
           s.onTimeDays,
           s.lateDays,
           s.totalLateMinutes,
           s.avgLateMinutes,
           s.daysAbsent,
           s.daysOnLeave,
-          s.weekendShifts,
+          s.expectedSaturdays,
+          s.saturdayShifts,
+          `${s.saturdayRate}%`,
+          s.sundayOTShifts,
+          s.daysPresent,
           s.fieldVisits,
           s.approvedOTHours,
           s.totalWorkHours,
@@ -801,13 +840,15 @@ export default function ExportAttendanceModal({
           ['Company Overall Compliance Rate', `${overallComplianceRate}% (Present + Approved Leave)`],
           ['Company Overall Punctuality Rate', `${overallPunctualityRate}%`],
           ['Total Scheduled Working Man-Days', totalScheduledShifts],
-          ['Total Present Man-Days', totalPresentShifts],
+          ['Total Weekday Man-Days Present', totalWeekdayPresentShifts],
+          ['Total Shifts Worked (All Days)', totalPresentShifts],
           ['Total On-Time Arrivals', totalOnTimeShifts],
           ['Total Late Arrivals', totalLateShifts],
           ['Total Lateness Duration', `${totalLateMinutes} minutes (${(totalLateMinutes / 60).toFixed(1)} hrs)`],
           ['Total Unexcused Absences', totalAbsentDays],
           ['Total Approved Leave Days', totalLeaveDays],
-          ['Total Weekend Shifts Worked', totalWeekendShifts],
+          ['Total Saturday Shifts Worked', totalSaturdayShifts],
+          ['Total Sunday OT Shifts', totalSundayOTShifts],
           ['Total Approved Overtime', `${totalApprovedOT.toFixed(1)} hours`],
           ['Total Estimated Hours Worked', `${totalWorkHours.toFixed(1)} hours`],
         ]
@@ -879,12 +920,14 @@ export default function ExportAttendanceModal({
         csvSections.push(`"Company Attendance Compliance:","${overallComplianceRate}% (Includes Approved Leaves)"`)
         csvSections.push(`"Company Punctuality Score:","${overallPunctualityRate}%"`)
         csvSections.push(`"Total Scheduled Working Man-Days:","${totalScheduledShifts}"`)
-        csvSections.push(`"Total Shifts Present:","${totalPresentShifts}"`)
+        csvSections.push(`"Total Weekday Man-Days Present:","${totalWeekdayPresentShifts}"`)
+        csvSections.push(`"Total Shifts Worked (All Days):","${totalPresentShifts}"`)
         csvSections.push(`"Total On-Time Shifts:","${totalOnTimeShifts}"`)
         csvSections.push(`"Total Late Arrivals:","${totalLateShifts} (${totalLateMinutes} minutes / ${(totalLateMinutes / 60).toFixed(1)} hrs total)"`)
         csvSections.push(`"Total Unexcused Absences:","${totalAbsentDays}"`)
         csvSections.push(`"Total Approved Leave Days:","${totalLeaveDays}"`)
-        csvSections.push(`"Total Weekend Shifts:","${totalWeekendShifts}"`)
+        csvSections.push(`"Total Saturday Shifts:","${totalSaturdayShifts}"`)
+        csvSections.push(`"Total Sunday OT Shifts:","${totalSundayOTShifts}"`)
         csvSections.push(`"Total Approved Overtime:","${totalApprovedOT.toFixed(1)} hrs"`)
         csvSections.push(`"Total Man-Hours Worked:","${totalWorkHours.toFixed(1)} hrs"`)
         csvSections.push('')
@@ -899,14 +942,18 @@ export default function ExportAttendanceModal({
           'Department',
           'Job Title',
           'Scheduled Working Days',
-          'Days Present',
+          'Weekday Days Present',
           'On-Time Days',
           'Late Arrivals',
           'Total Late (Mins)',
           'Avg Late (Mins)',
           'Unexcused Absent Days',
           'Approved Leave (Days)',
-          'Weekend Shifts Worked',
+          'Expected Saturday Days',
+          'Saturday Shifts Present',
+          'Saturday Attendance (%)',
+          'Sunday OT Shifts',
+          'Total Shifts Worked (All Days)',
           'Field / Client Visits',
           'Approved OT (Hours)',
           'Est. Work Hours',
@@ -924,14 +971,18 @@ export default function ExportAttendanceModal({
             `"${(s.department || '').replace(/"/g, '""')}"`,
             `"${(s.jobTitle || '').replace(/"/g, '""')}"`,
             s.workingDays,
-            s.daysPresent,
+            s.weekdayPresent,
             s.onTimeDays,
             s.lateDays,
             s.totalLateMinutes,
             s.avgLateMinutes,
             s.daysAbsent,
             s.daysOnLeave,
-            s.weekendShifts,
+            s.expectedSaturdays,
+          s.saturdayShifts,
+          `${s.saturdayRate}%`,
+          s.sundayOTShifts,
+          s.daysPresent,
             s.fieldVisits,
             s.approvedOTHours,
             s.totalWorkHours,
